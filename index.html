@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+    <title>لوحة تحكم LARSA</title>
+    <link rel="stylesheet" href="admin.css">
+</head>
+
+<body>
+    <!-- Auth gate: shown until we've confirmed this visitor is a signed-in admin -->
+    <div id="authGate" class="auth-gate">
+        <div class="spinner"></div>
+        <span>جارٍ التحقق من الصلاحية...</span>
+    </div>
+
+    <!-- Login (Supabase auth + Cloudflare Turnstile) -->
+    <div id="loginView" class="login-body" hidden>
+        <div class="login-wrap">
+            <div class="login-card">
+                <div class="login-brand">
+                <svg viewBox="0 0 240 210" class="logo-mark" aria-hidden="true">
+                    <path d="M100,78 C78,45 45,18 12,14 C42,28 66,50 78,84 Z" fill="currentColor" />
+                    <path d="M140,78 C162,45 195,18 228,14 C198,28 174,50 162,84 Z" fill="currentColor" />
+                    <g stroke="currentColor" stroke-width="4.5" stroke-linecap="round" fill="none">
+                        <path d="M62,118 L20,104 M18,102 L10,96" />
+                        <path d="M58,138 L14,132" />
+                        <path d="M60,158 L18,164 M16,166 L8,174" />
+                        <path d="M178,118 L220,104 M222,102 L230,96" />
+                        <path d="M182,138 L226,132" />
+                        <path d="M180,158 L222,164 M224,166 L232,174" />
+                    </g>
+                    <g stroke="currentColor" stroke-width="5" stroke-linecap="round">
+                        <path d="M96,80 L88,62" fill="none" />
+                        <path d="M144,80 L152,62" fill="none" />
+                    </g>
+                    <circle cx="86" cy="56" r="7" fill="currentColor" />
+                    <circle cx="154" cy="56" r="7" fill="currentColor" />
+                    <circle cx="86" cy="56" r="2.6" fill="var(--bg-white)" />
+                    <circle cx="154" cy="56" r="2.6" fill="var(--bg-white)" />
+                    <path d="M120,82 C168,82 200,104 202,138 C204,164 184,186 120,186 C56,186 36,164 38,138 C40,104 72,82 120,82 Z" fill="currentColor" />
+                    <rect x="98" y="112" width="44" height="44" rx="5" fill="var(--bg-white)" />
+                    <text x="120" y="141" text-anchor="middle" font-family="inherit" font-size="24" font-weight="700" fill="currentColor">L</text>
+                    <g stroke="var(--bg-white)" stroke-width="2.2" fill="none">
+                        <path d="M98,123 H86 V112" />
+                        <path d="M98,146 H86 V156" />
+                        <path d="M142,123 H154 V112" />
+                        <path d="M142,146 H154 V156" />
+                        <path d="M113,112 V100" />
+                        <path d="M127,112 V100" />
+                        <path d="M113,156 V168" />
+                        <path d="M127,156 V168" />
+                    </g>
+                </svg>
+                <div class="login-brand-text">
+                    <span class="login-brand-name">LARSA</span>
+                    <span class="login-brand-sub">لوحة التحكم الداخلية</span>
+                </div>
+            </div>
+
+                <form id="loginForm" class="login-form">
+                    <label class="field-label" for="emailInput">البريد الإلكتروني</label>
+                    <input type="email" id="emailInput" placeholder="admin@example.com" autocomplete="username" required>
+
+                    <label class="field-label" for="passwordInput">كلمة المرور</label>
+                    <input type="password" id="passwordInput" placeholder="••••••••" autocomplete="current-password" required>
+
+                    <div id="turnstileBox" class="turnstile-box"></div>
+
+                    <button type="submit" id="signInBtn" class="btn-primary btn-block">تسجيل الدخول</button>
+
+                    <p id="loginError" class="field-error" hidden></p>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div id="appShell" class="app-shell" hidden>
+
+        <!-- ── Sidebar (desktop) / Bottom tab bar (mobile) ─────────── -->
+        <nav class="app-nav" aria-label="التنقل الرئيسي">
+            <div class="nav-brand">
+                <svg viewBox="0 0 240 210" class="logo-mark" aria-hidden="true">
+                    <path d="M100,78 C78,45 45,18 12,14 C42,28 66,50 78,84 Z" fill="currentColor" />
+                    <path d="M140,78 C162,45 195,18 228,14 C198,28 174,50 162,84 Z" fill="currentColor" />
+                    <path d="M120,82 C168,82 200,104 202,138 C204,164 184,186 120,186 C56,186 36,164 38,138 C40,104 72,82 120,82 Z" fill="currentColor" />
+                    <rect x="98" y="112" width="44" height="44" rx="5" fill="var(--bg-white)" />
+                    <text x="120" y="141" text-anchor="middle" font-family="inherit" font-size="24" font-weight="700" fill="currentColor">L</text>
+                </svg>
+                <span class="nav-brand-text">LARSA <small>لوحة التحكم</small></span>
+            </div>
+
+            <div class="nav-links">
+                <button type="button" class="nav-link active" data-view="home">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11.5 12 4l9 7.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <span>الرئيسية</span>
+                </button>
+                <button type="button" class="nav-link" data-view="orders">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h16M4 17h10" stroke-linecap="round"/></svg>
+                    <span>الطلبات</span>
+                    <span class="nav-badge" id="navOrdersBadge" hidden>0</span>
+                </button>
+                <button type="button" class="nav-link" data-view="products">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7l2-4h14l2 4M3 7h18M3 7v12a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V7" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 11a3 3 0 0 0 6 0" stroke-linecap="round"/></svg>
+                    <span>المنتجات</span>
+                </button>
+                <button type="button" class="nav-link" data-view="verification">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 12l2 2 4-4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="9"/></svg>
+                    <span>التحقق</span>
+                    <span class="nav-badge" id="navVerificationBadge" hidden>0</span>
+                </button>
+            </div>
+
+            <button type="button" class="nav-logout" id="logoutBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 17l5-5-5-5M21 12H9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span>تسجيل الخروج</span>
+            </button>
+        </nav>
+
+        <!-- ── Main content ─────────────────────────────────────────── -->
+        <main class="app-main">
+
+            <!-- HOME -->
+            <section class="view" id="view-home">
+                <header class="view-header">
+                    <h1>نظرة عامة</h1>
+                    <p class="view-sub" id="todayDate"></p>
+                </header>
+
+                <div class="stats-grid">
+                    <button type="button" class="stat-card stat-warn" data-goto="products" data-filter="lowstock">
+                        <span class="stat-label">مخزون منخفض</span>
+                        <span class="stat-value" id="statLowStock">—</span>
+                        <span class="stat-hint">منتج بحاجة لإعادة التخزين</span>
+                    </button>
+                    <button type="button" class="stat-card stat-accent" data-goto="orders" data-filter="pending">
+                        <span class="stat-label">طلبات اليوم غير المشحونة</span>
+                        <span class="stat-value" id="statTodayUnshipped">—</span>
+                        <span class="stat-hint">بانتظار التجهيز</span>
+                    </button>
+                    <button type="button" class="stat-card stat-good" data-goto="orders" data-filter="shipped">
+                        <span class="stat-label">مشحونة هذا الشهر</span>
+                        <span class="stat-value" id="statMonthShipped">—</span>
+                        <span class="stat-hint">طلب تم شحنه أو تسليمه</span>
+                    </button>
+                    <button type="button" class="stat-card" data-goto="orders" data-filter="all">
+                        <span class="stat-label">إجمالي الطلبات</span>
+                        <span class="stat-value" id="statTotalOrders">—</span>
+                        <span class="stat-hint">منذ إطلاق المتجر</span>
+                    </button>
+                    <div class="stat-card stat-plain">
+                        <span class="stat-label">إجمالي المبيعات</span>
+                        <span class="stat-value" id="statTotalSales">—</span>
+                        <span class="stat-hint">باستثناء الطلبات الملغاة</span>
+                    </div>
+                    <button type="button" class="stat-card stat-warn" data-goto="verification" id="statPendingVerificationCard" hidden>
+                        <span class="stat-label">بانتظار توثيق الحساب</span>
+                        <span class="stat-value" id="statPendingVerification">—</span>
+                        <span class="stat-hint">طلب أول لعميل غير موثّق</span>
+                    </button>
+                </div>
+
+                <div class="home-panel">
+                    <div class="home-panel-header">
+                        <h2>أحدث الطلبات</h2>
+                        <button type="button" class="btn-link" data-goto="orders">عرض الكل ←</button>
+                    </div>
+                    <div id="recentOrdersList" class="recent-orders-list"></div>
+                </div>
+            </section>
+
+            <!-- ORDERS -->
+            <section class="view" id="view-orders" hidden>
+                <header class="view-header">
+                    <h1>الطلبات</h1>
+                    <div class="view-search">
+                        <input type="text" id="orderSearch" placeholder="بحث بالاسم أو رقم الهاتف...">
+                    </div>
+                </header>
+
+                <div class="tab-bar" id="orderTabs">
+                    <button type="button" class="tab active" data-status="all">الكل</button>
+                    <button type="button" class="tab" data-status="pending">جديدة</button>
+                    <button type="button" class="tab" data-status="shipped">قيد الشحن</button>
+                    <button type="button" class="tab" data-status="delivered">مكتملة</button>
+                </div>
+
+                <div id="ordersList" class="orders-list"></div>
+                <div id="ordersEmpty" class="empty-state" hidden>
+                    <p>لا توجد طلبات في هذا التصنيف حالياً.</p>
+                </div>
+            </section>
+
+            <!-- PRODUCTS -->
+            <section class="view" id="view-products" hidden>
+                <header class="view-header">
+                    <h1>المنتجات</h1>
+                    <div class="view-actions">
+                        <button type="button" class="btn-secondary" id="manageCategoriesBtn">إدارة التصنيفات</button>
+                        <button type="button" class="btn-primary" id="addProductBtn">+ إضافة منتج</button>
+                    </div>
+                </header>
+
+                <div class="products-toolbar">
+                    <input type="text" id="productSearch" placeholder="بحث عن منتج...">
+                    <select id="categoryFilter">
+                        <option value="all">كل التصنيفات</option>
+                    </select>
+                    <label class="checkbox-inline">
+                        <input type="checkbox" id="lowStockFilter">
+                        <span>مخزون منخفض فقط</span>
+                    </label>
+                </div>
+
+                <div id="productsGrid" class="products-grid"></div>
+                <div id="productsEmpty" class="empty-state" hidden>
+                    <p>لا توجد منتجات مطابقة.</p>
+                </div>
+            </section>
+
+            <!-- VERIFICATION QUEUE -->
+            <section class="view" id="view-verification" hidden>
+                <header class="view-header">
+                    <h1>طلبات بانتظار التحقق</h1>
+                    <p class="view-sub">أول طلب لكل عميل جديد يبقى هنا حتى تطابق الرمز مع الرسالة التي تصلك، ثم توثّقه.</p>
+                </header>
+
+                <div id="verificationList" class="orders-list"></div>
+                <div id="verificationEmpty" class="empty-state" hidden>
+                    <p>لا توجد طلبات بانتظار التحقق حالياً.</p>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- ── Order detail modal ─────────────────────────────────────── -->
+    <div class="modal-overlay" id="orderModal" hidden>
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h2>تفاصيل الطلب <span id="orderModalId"></span></h2>
+                <button type="button" class="modal-close" data-close="orderModal">&times;</button>
+            </div>
+            <div class="modal-body" id="orderModalBody"></div>
+            <div class="modal-footer">
+                <div class="status-changer">
+                    <label for="orderStatusSelect">حالة الطلب</label>
+                    <select id="orderStatusSelect">
+                        <option value="pending">جديد</option>
+                        <option value="confirmed">قيد التجهيز</option>
+                        <option value="shipped">قيد الشحن</option>
+                        <option value="delivered">مكتمل</option>
+                        <option value="cancelled">ملغي</option>
+                    </select>
+                    <button type="button" class="btn-primary" id="saveOrderStatusBtn">تحديث الحالة</button>
+                </div>
+                <div class="modal-footer-actions">
+                    <button type="button" class="btn-secondary" id="printOrderBtn">🖨️ طباعة</button>
+                    <button type="button" class="btn-secondary" id="downloadOrderPdfBtn">⬇️ تحميل PDF</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Product form modal ──────────────────────────────────────── -->
+    <div class="modal-overlay" id="productModal" hidden>
+        <div class="modal modal-lg modal-product">
+            <div class="modal-header">
+                <h2 id="productModalTitle">إضافة منتج</h2>
+                <button type="button" class="modal-close" data-close="productModal">&times;</button>
+            </div>
+            <form id="productForm" class="modal-body product-form">
+                <div class="image-url-field">
+                    <div class="image-preview" id="imagePreview">
+                        <span class="no-image">لا توجد صورة</span>
+                    </div>
+                    <div class="image-url-input-wrap">
+                        <label class="field-label" for="productImageUrl">رابط الصورة الرئيسية</label>
+                        <input type="url" id="productImageUrl" placeholder="https://example.com/image.jpg" required>
+                        <p class="field-hint">الصق رابط صورة مباشر (يبدأ بـ https://) — هذه الصورة تظهر في قائمة المنتجات والطلبات.</p>
+                    </div>
+                </div>
+
+                <div class="gallery-field">
+                    <label class="field-label">صور إضافية (اختياري)</label>
+                    <div id="galleryList" class="gallery-list"></div>
+                    <button type="button" class="btn-secondary" id="addGalleryImageBtn">+ إضافة صورة</button>
+                </div>
+
+                <label class="field-label" for="productName">اسم المنتج</label>
+                <input type="text" id="productName" maxlength="200" required>
+
+                <div class="field-row">
+                    <div>
+                        <label class="field-label" for="productPrice">السعر (د.ع)</label>
+                        <input type="text" id="productPrice" inputmode="numeric" required>
+                    </div>
+                    <div>
+                        <label class="field-label" for="productDiscount">الخصم (د.ع)</label>
+                        <input type="text" id="productDiscount" inputmode="numeric" placeholder="0">
+                    </div>
+                </div>
+
+                <div class="field-row">
+                    <div>
+                        <label class="field-label" for="productCategory">التصنيف</label>
+                        <select id="productCategory" required></select>
+                    </div>
+                    <div>
+                        <label class="field-label" for="productStock">كمية المخزون</label>
+                        <input type="number" id="productStock" min="0" max="999999" step="1" required>
+                    </div>
+                </div>
+
+                <label class="field-label" for="productDescription">الوصف</label>
+                <textarea id="productDescription" class="product-description-field" maxlength="5000" rows="12" placeholder="اكتب وصف المنتج هنا... يمكنك استخدام أسطر متعددة لتنظيم المعلومات."></textarea>
+
+                <label class="checkbox-inline">
+                    <input type="checkbox" id="productPopular">
+                    <span>منتج مميز (يظهر في قسم الأكثر مبيعاً)</span>
+                </label>
+
+                <p id="productFormError" class="field-error" hidden></p>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn-danger" id="deleteProductBtn" hidden>حذف المنتج</button>
+                    <button type="submit" class="btn-primary" id="saveProductBtn">حفظ المنتج</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ── Categories modal ────────────────────────────────────────── -->
+    <div class="modal-overlay" id="categoriesModal" hidden>
+        <div class="modal">
+            <div class="modal-header">
+                <h2>إدارة التصنيفات</h2>
+                <button type="button" class="modal-close" data-close="categoriesModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="categoriesList" class="categories-list"></div>
+                <form id="addCategoryForm" class="add-category-form">
+                    <input type="text" id="newCategoryIcon" class="category-icon-input" placeholder="🏷️" maxlength="4">
+                    <input type="text" id="newCategoryName" placeholder="اسم التصنيف الجديد" maxlength="100" required>
+                    <button type="submit" class="btn-primary">إضافة</button>
+                </form>
+                <p class="field-hint">الأيقونة اختيارية — إيموجي واحد يظهر بجانب اسم التصنيف.</p>
+                <p id="categoryFormError" class="field-error" hidden></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Verify-customer modal ────────────────────────────────────── -->
+    <div class="modal-overlay" id="verifyCustomerModal" hidden>
+        <div class="modal">
+            <div class="modal-header">
+                <h2>توثيق العميل</h2>
+                <button type="button" class="modal-close" data-close="verifyCustomerModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="detail-section" id="verifyOrderSummary"></div>
+                <p class="field-label">استلمت الرسالة عبر:</p>
+                <div class="verify-method-choice">
+                    <label><input type="radio" name="verifyMethod" value="whatsapp" checked> واتساب</label>
+                    <label><input type="radio" name="verifyMethod" value="sms"> رسالة SMS</label>
+                </div>
+                <p class="field-hint">تأكد أن رقم الهاتف ورمز التحقق في الرسالة يطابقان ما هو ظاهر أعلاه قبل التوثيق.</p>
+                <button type="button" class="btn-primary btn-block" id="confirmVerifyBtn">✓ توثيق العميل</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Hidden printable invoice (used for both print + PDF) ──────── -->
+    <div id="invoicePrint" class="invoice-print"></div>
+
+    <!-- ── In-page confirm dialog (replaces window.confirm) ───────────── -->
+    <div class="modal-overlay" id="confirmModal" hidden>
+        <div class="modal confirm-modal">
+            <div class="modal-body">
+                <p id="confirmMessage" class="confirm-message"></p>
+                <div class="confirm-actions">
+                    <button type="button" class="btn-secondary" id="confirmCancelBtn">إلغاء</button>
+                    <button type="button" class="btn-primary" id="confirmOkBtn">تأكيد</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+    <script src="app.js"></script>
+</body>
+
+</html>
